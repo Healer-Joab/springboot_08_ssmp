@@ -475,8 +475,9 @@
             background: #a1a1a1;
         }
 
-        /* 选中行样式 */
-        .current-row {
+        /* 选中行样式：使用自定义类名，避免和 Element UI 内置 current-row 残留状态冲突 */
+        .el-table__body tr.selected-row > td,
+        .el-table__body tr.selected-row.current-row > td {
             background: linear-gradient(90deg, rgba(102, 126, 234, 0.1) 0%, rgba(118, 75, 162, 0.05) 100%) !important;
         }
 
@@ -665,7 +666,10 @@
                 <!-- 表格 -->
                 <div class="table-box">
                     <el-table
+                            ref="studentTable"
                             :data="students"
+                            row-key="id"
+                            :current-row-key="selectedStudent ? selectedStudent.id : null"
                             border
                             style="width: 100%"
                             @row-click="handleRowClick"
@@ -973,6 +977,26 @@
                 return response.data.data;
             },
 
+            // 同步表格内置高亮，防止快速切换选中行时残留上一个选中标识
+            syncCurrentRow(row) {
+                this.$nextTick(() => {
+                    if (this.$refs.studentTable) {
+                        this.$refs.studentTable.setCurrentRow(row || null);
+                    }
+                });
+            },
+
+            // 设置当前选中学生，并统一刷新表格高亮状态
+            selectStudent(row) {
+                this.selectedStudent = row || null;
+                this.syncCurrentRow(this.selectedStudent);
+            },
+
+            // 清空当前选中学生，并移除表格高亮状态
+            clearSelectedStudent() {
+                this.selectStudent(null);
+            },
+
             // 加载数据（前端获取所有记录后进行本地多条件过滤和分页）
             async loadData() {
                 this.loading = true;
@@ -1012,6 +1036,7 @@
                     }
                     const start = (this.currentPage - 1) * this.pageSize;
                     this.students = filtered.slice(start, start + this.pageSize);
+                    this.refreshSelectedStudentAfterLoad();
                 } catch (error) {
                     console.error('加载数据失败:', error);
                     this.$message.error('加载数据失败');
@@ -1033,6 +1058,21 @@
                 this.searchGender = '';
                 this.searchClass = '';
                 this.handleSearch();
+            },
+
+            // 数据刷新后校准选中行：保留仍存在的选中项，否则清空，避免旧 DOM 高亮残留
+            refreshSelectedStudentAfterLoad() {
+                if (!this.selectedStudent) {
+                    this.clearSelectedStudent();
+                    return;
+                }
+
+                const selected = this.students.find(student => String(student.id) === String(this.selectedStudent.id));
+                if (selected) {
+                    this.selectStudent(selected);
+                } else {
+                    this.clearSelectedStudent();
+                }
             },
 
             // 新增学生
@@ -1067,7 +1107,7 @@
                 this.dialogTitle = '编辑学生信息';
                 this.isEditMode = true;
                 this.form = { ...row };
-                this.selectedStudent = row;
+                this.selectStudent(row);
                 this.dialogVisible = true;
                 if (this.$refs.formRef) {
                     this.$refs.formRef.clearValidate();
@@ -1119,7 +1159,7 @@
                     try {
                         this.assertSuccess(await axios.delete(`/students/${this.selectedStudent.id}`), '删除失败');
                         this.$message.success('删除成功');
-                        this.selectedStudent = null;
+                        this.clearSelectedStudent();
                         this.loadData();
                     } catch (error) {
                         console.error('删除失败:', error);
@@ -1139,7 +1179,7 @@
                     try {
                         this.assertSuccess(await axios.delete(`/students/${row.id}`), '删除失败');
                         if (this.selectedStudent && this.selectedStudent.id === row.id) {
-                            this.selectedStudent = null;
+                            this.clearSelectedStudent();
                         }
                         this.$message.success('删除成功');
                         this.loadData();
@@ -1152,13 +1192,13 @@
 
             // 表格行点击
             handleRowClick(row) {
-                this.selectedStudent = row;
+                this.selectStudent(row);
             },
 
             // 表格行样式（高亮选中行）
             tableRowClassName({ row }) {
-                if (this.selectedStudent && this.selectedStudent.id === row.id) {
-                    return 'current-row';
+                if (this.selectedStudent && String(this.selectedStudent.id) === String(row.id)) {
+                    return 'selected-row';
                 }
                 return '';
             },

@@ -161,7 +161,10 @@
             <!-- 表格 -->
             <div class="table-box">
                 <el-table
+                        ref="studentTable"
                         :data="students"
+                        row-key="id"
+                        :current-row-key="selectedStudent ? selectedStudent.id : null"
                         border
                         style="width: 100%"
                         @row-click="handleRowClick"
@@ -285,6 +288,26 @@
             this.loadData();
         },
         methods: {
+            // 同步表格内置高亮，防止快速切换选中行时残留上一个选中标识
+            syncCurrentRow(row) {
+                this.$nextTick(() => {
+                    if (this.$refs.studentTable) {
+                        this.$refs.studentTable.setCurrentRow(row || null);
+                    }
+                });
+            },
+
+            // 设置当前选中学生，并统一刷新表格高亮状态
+            selectStudent(row) {
+                this.selectedStudent = row || null;
+                this.syncCurrentRow(this.selectedStudent);
+            },
+
+            // 清空当前选中学生，并移除表格高亮状态
+            clearSelectedStudent() {
+                this.selectStudent(null);
+            },
+
             // 搜索
             handleSearch() {
                 this.currentPage = 1;
@@ -327,6 +350,7 @@
 
                     this.students = filteredData;
                     this.total = filteredData.length;
+                    this.refreshSelectedStudentAfterLoad();
 
                     // 实际调用示例：
                     // const response = await axios.get('/api/students', {
@@ -345,6 +369,21 @@
                 } catch (error) {
                     console.error('加载数据失败:', error);
                     this.$message.error('加载数据失败');
+                }
+            },
+
+            // 数据刷新后校准选中行：保留仍存在的选中项，否则清空，避免旧 DOM 高亮残留
+            refreshSelectedStudentAfterLoad() {
+                if (!this.selectedStudent) {
+                    this.clearSelectedStudent();
+                    return;
+                }
+
+                const selected = this.students.find(student => String(student.id) === String(this.selectedStudent.id));
+                if (selected) {
+                    this.selectStudent(selected);
+                } else {
+                    this.clearSelectedStudent();
                 }
             },
 
@@ -420,7 +459,7 @@
 
                     // await axios.delete(`/api/students/${this.selectedStudent.id}`);
                     this.$message.success('删除成功（模拟）');
-                    this.selectedStudent = null;
+                    this.clearSelectedStudent();
                     this.loadData();
                 } catch (error) {
                     if (error !== 'cancel') {
@@ -432,7 +471,7 @@
 
             // 表格行点击
             handleRowClick(row) {
-                this.selectedStudent = row;
+                this.selectStudent(row);
                 this.dialogTitle = '编辑学生';
                 this.form = { ...row };
                 this.dialogVisible = true;
