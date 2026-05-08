@@ -1,0 +1,463 @@
+<!--页面与功能最简洁-->
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>学生管理系统</title>
+
+    <!-- 必须导入的CDN资源 - 删掉这些页面就废了 -->
+    <link rel="stylesheet" href="https://unpkg.com/element-ui/lib/theme-chalk/index.css">
+    <script src="https://cdn.jsdelivr.net/npm/vue@2.6.14/dist/vue.js"></script>
+    <script src="https://unpkg.com/axios@0.18.0/dist/axios.min.js"></script>
+    <script src="https://unpkg.com/element-ui/lib/index.js"></script>
+
+    <style>
+        /* 基础样式 - 没有这个页面也能运行，但会丑 */
+        ▪ { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: "Microsoft YaHei", Arial, sans-serif;
+            background: #f0f2f5;
+            height: 100vh;
+        }
+        #app { height: 100vh; display: flex; flex-direction: column; }
+
+        /* 顶部导航 */
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 0 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 60px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        /* 主要内容区 */
+        .main {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* 侧边栏 */
+        .sidebar {
+            width: 200px;
+            background: white;
+            border-right: 1px solid #e8e8e8;
+            overflow-y: auto;
+        }
+
+        .content {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        /* 搜索栏 */
+        .search-box {
+            padding: 20px;
+            background: white;
+            border-radius: 4px;
+            margin-bottom: 20px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        /* 操作按钮 */
+        .action-box {
+            margin-bottom: 20px;
+        }
+
+        /* 表格 */
+        .table-box {
+            margin-bottom: 20px;
+        }
+
+        /* 分页 */
+        .pagination-box {
+            display: flex;
+            justify-content: center;
+            padding: 20px 0;
+        }
+    </style>
+</head>
+<body>
+<div id="app">
+    <!-- 顶部导航 -->
+    <div class="header">
+        <h2>学生管理系统</h2>
+        <div>
+            <el-dropdown>
+                    <span class="el-dropdown-link">
+                        管理员 <i class="el-icon-arrow-down el-icon--right"></i>
+                    </span>
+                <el-dropdown-menu slot="dropdown">
+                    <el-dropdown-item>退出登录</el-dropdown-item>
+                </el-dropdown-menu>
+            </el-dropdown>
+        </div>
+    </div>
+
+    <!-- 主体 -->
+    <div class="main">
+        <!-- 侧边栏 -->
+        <div class="sidebar">
+            <el-menu
+                    default-active="students"
+                    class="el-menu-vertical-demo"
+                    @select="handleMenuSelect">
+                <el-menu-item index="students">
+                    <i class="el-icon-user"></i>
+                    <span slot="title">学生管理</span>
+                </el-menu-item>
+            </el-menu>
+        </div>
+
+        <!-- 主内容 -->
+        <div class="content">
+            <!-- 搜索栏 -->
+            <div class="search-box">
+                <el-row :gutter="20">
+                    <el-col :span="5">
+                        <el-input
+                                v-model="searchId"
+                                placeholder="学生ID"
+                                clearable>
+                            <i slot="prefix" class="el-icon-search"></i>
+                        </el-input>
+                    </el-col>
+                    <el-col :span="5">
+                        <el-input
+                                v-model="searchName"
+                                placeholder="学生名字"
+                                clearable>
+                        </el-input>
+                    </el-col>
+                    <el-col :span="5">
+                        <el-select
+                                v-model="searchGender"
+                                placeholder="性别"
+                                clearable>
+                            <el-option label="男" value="1"></el-option>
+                            <el-option label="女" value="2"></el-option>
+                        </el-select>
+                    </el-col>
+                    <el-col :span="9">
+                        <el-button type="primary" @click="handleSearch">查询</el-button>
+                        <el-button @click="handleReset">重置</el-button>
+                        <el-button type="success" @click="handleAdd">新建</el-button>
+                    </el-col>
+                </el-row>
+            </div>
+
+            <!-- 操作按钮 -->
+            <div class="action-box">
+                <el-button type="danger" icon="el-icon-delete" @click="handleDelete" :disabled="!selectedStudent">删除</el-button>
+                <el-button icon="el-icon-refresh" @click="loadData">刷新</el-button>
+            </div>
+
+            <!-- 表格 -->
+            <div class="table-box">
+                <el-table
+                        :data="students"
+                        border
+                        style="width: 100%"
+                        @row-click="handleRowClick"
+                        highlight-current-row>
+                    <el-table-column
+                            type="index"
+                            label="序号"
+                            width="60"
+                            align="center">
+                    </el-table-column>
+                    <el-table-column prop="id" label="ID" width="80"></el-table-column>
+                    <el-table-column prop="name" label="姓名" width="100"></el-table-column>
+                    <el-table-column prop="age" label="年龄" width="80"></el-table-column>
+                    <el-table-column prop="gender" label="性别" width="80">
+                        <template slot-scope="scope">
+                            {{ scope.row.gender === 1 ? '男' : '女' }}
+                        </template>
+                    </el-table-column>
+                    <el-table-column prop="major" label="专业"></el-table-column>
+                    <el-table-column prop="className" label="班级"></el-table-column>
+                </el-table>
+            </div>
+
+            <!-- 分页 -->
+            <div class="pagination-box">
+                <el-pagination
+                        @size-change="handleSizeChange"
+                        @current-change="handleCurrentChange"
+                        :current-page="currentPage"
+                        :page-sizes="[5, 10, 20]"
+                        :page-size="pageSize"
+                        layout="total, sizes, prev, pager, next"
+                        :total="total">
+                </el-pagination>
+            </div>
+        </div>
+    </div>
+
+    <!-- 新增/编辑对话框 -->
+    <el-dialog
+            :title="dialogTitle"
+            :visible.sync="dialogVisible"
+            width="500px">
+        <el-form :model="form" label-width="80px">
+            <el-form-item label="ID" required>
+                <el-input v-model="form.id" placeholder="请输入ID" :disabled="form.id !== null"></el-input>
+            </el-form-item>
+            <el-form-item label="姓名" required>
+                <el-input v-model="form.name" placeholder="请输入姓名"></el-input>
+            </el-form-item>
+            <el-form-item label="年龄">
+                <el-input-number
+                        v-model="form.age"
+                        :min="1"
+                        :max="100"
+                        controls-position="right"></el-input-number>
+            </el-form-item>
+            <el-form-item label="性别">
+                <el-radio-group v-model="form.gender">
+                    <el-radio :label="1">男</el-radio>
+                    <el-radio :label="2">女</el-radio>
+                </el-radio-group>
+            </el-form-item>
+            <el-form-item label="专业">
+                <el-input v-model="form.major" placeholder="请输入专业"></el-input>
+            </el-form-item>
+            <el-form-item label="班级">
+                <el-input v-model="form.className" placeholder="请输入班级"></el-input>
+            </el-form-item>
+        </el-form>
+        <span slot="footer" class="dialog-footer">
+                <el-button @click="dialogVisible = false">取 消</el-button>
+                <el-button type="primary" @click="handleSave">确 定</el-button>
+            </span>
+    </el-dialog>
+</div>
+
+<script>
+    new Vue({
+        el: '#app',
+        data() {
+            return {
+                // 搜索条件
+                searchId: '',
+                searchName: '',
+                searchGender: '',
+
+                // 学生数据
+                students: [],
+                selectedStudent: null,
+
+                // 分页
+                currentPage: 1,
+                pageSize: 10,
+                total: 0,
+
+                // 对话框
+                dialogVisible: false,
+                dialogTitle: '新增学生',
+                form: {
+                    id: null,
+                    name: '',
+                    gender: 1,
+                    age: 18,
+                    major: '',
+                    className: ''
+                },
+
+                // 模拟数据（开发阶段用）
+                mockData: [
+                    { id: 1, name: '张三', gender: 1, age: 20, major: '计算机科学与技术', className: '计算机1班' },
+                    { id: 2, name: '李四', gender: 2, age: 19, major: '软件工程', className: '软件2班' },
+                    { id: 3, name: '王五', gender: 1, age: 21, major: '网络工程', className: '网络1班' },
+                    { id: 4, name: '赵六', gender: 2, age: 20, major: '信息安全', className: '信息安全2班' },
+                    { id: 5, name: '钱七', gender: 1, age: 22, major: '人工智能', className: '人工智能1班' }
+                ]
+            };
+        },
+        mounted() {
+            // 页面加载时获取数据
+            this.loadData();
+        },
+        methods: {
+            // 搜索
+            handleSearch() {
+                this.currentPage = 1;
+                this.loadData();
+            },
+
+            // 重置搜索
+            handleReset() {
+                this.searchId = '';
+                this.searchName = '';
+                this.searchGender = '';
+                this.handleSearch();
+            },
+
+            // 加载数据
+            async loadData() {
+                try {
+                    // TODO: 替换为你的实际接口
+                    // 这里先用模拟数据
+                    let filteredData = [...this.mockData];
+
+                    // 模拟筛选
+                    if (this.searchId) {
+                        filteredData = filteredData.filter(item =>
+                            item.id.toString().includes(this.searchId)
+                        );
+                    }
+
+                    if (this.searchName) {
+                        filteredData = filteredData.filter(item =>
+                            item.name.includes(this.searchName)
+                        );
+                    }
+
+                    if (this.searchGender) {
+                        filteredData = filteredData.filter(item =>
+                            item.gender.toString() === this.searchGender
+                        );
+                    }
+
+                    this.students = filteredData;
+                    this.total = filteredData.length;
+
+                    // 实际调用示例：
+                    // const response = await axios.get('/api/students', {
+                    //     params: {
+                    //         page: this.currentPage,
+                    //         size: this.pageSize,
+                    //         id: this.searchId,
+                    //         name: this.searchName,
+                    //         gender: this.searchGender
+                    //     }
+                    // });
+                    // if (response.data.success) {
+                    //     this.students = response.data.data.list || [];
+                    //     this.total = response.data.data.total || 0;
+                    // }
+                } catch (error) {
+                    console.error('加载数据失败:', error);
+                    this.$message.error('加载数据失败');
+                }
+            },
+
+            // 新增学生
+            handleAdd() {
+                this.dialogTitle = '新增学生';
+                this.form = {
+                    id: null,
+                    name: '',
+                    gender: 1,
+                    age: 18,
+                    major: '',
+                    className: ''
+                };
+                this.dialogVisible = true;
+            },
+
+            // 保存学生
+            async handleSave() {
+                if (!this.form.id) {
+                    this.$message.warning('请填写ID');
+                    return;
+                }
+
+                if (!this.form.name) {
+                    this.$message.warning('请填写姓名');
+                    return;
+                }
+
+                try {
+                    if (this.form.id) {
+                        // 编辑
+                        // 检查是否已存在该ID
+                        const exists = this.mockData.find(item => item.id == this.form.id);
+                        if (exists && this.dialogTitle === '新增学生') {
+                            this.$message.warning('该ID已存在，请使用其他ID');
+                            return;
+                        }
+
+                        // await axios.put(`/api/students/${this.form.id}`, this.form);
+                        this.$message.success('保存成功（模拟）');
+                    } else {
+                        // 新增
+                        // 检查是否已存在该ID
+                        const exists = this.mockData.find(item => item.id == this.form.id);
+                        if (exists) {
+                            this.$message.warning('该ID已存在，请使用其他ID');
+                            return;
+                        }
+
+                        // await axios.post('/api/students', this.form);
+                        this.$message.success('新增成功（模拟）');
+                    }
+                    this.dialogVisible = false;
+                    this.loadData();
+                } catch (error) {
+                    console.error('保存失败:', error);
+                    this.$message.error('保存失败');
+                }
+            },
+
+            // 删除学生
+            async handleDelete() {
+                if (!this.selectedStudent) {
+                    this.$message.warning('请先选择要删除的学生');
+                    return;
+                }
+
+                try {
+                    await this.$confirm('确定删除该学生吗？', '提示', {
+                        type: 'warning'
+                    });
+
+                    // await axios.delete(`/api/students/${this.selectedStudent.id}`);
+                    this.$message.success('删除成功（模拟）');
+                    this.selectedStudent = null;
+                    this.loadData();
+                } catch (error) {
+                    if (error !== 'cancel') {
+                        console.error('删除失败:', error);
+                        this.$message.error('删除失败');
+                    }
+                }
+            },
+
+            // 表格行点击
+            handleRowClick(row) {
+                this.selectedStudent = row;
+                this.dialogTitle = '编辑学生';
+                this.form = { ...row };
+                this.dialogVisible = true;
+            },
+
+            // 分页
+            handleSizeChange(val) {
+                this.pageSize = val;
+                this.loadData();
+            },
+
+            handleCurrentChange(val) {
+                this.currentPage = val;
+                this.loadData();
+            },
+
+            // 菜单选择
+            handleMenuSelect(index) {
+                if (index === 'students') {
+                    return;
+                }
+                this.$message.info(`跳转到${index}页面（功能待实现）`);
+            }
+        }
+    });
+</script>
+</body>
+</html>
